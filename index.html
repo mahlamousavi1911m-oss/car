@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مسابقه ماشین</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#111827;
+color:white;
+font-family:tahoma;
+text-align:center;
+}
+h1{color:#facc15}
+.game{
+width:min(95%,400px);
+margin:auto;
+}
+.info{
+display:flex;
+justify-content:space-around;
+font-size:18px;
+margin:12px;
+}
+canvas{
+width:100%;
+background:#333;
+border:4px solid white;
+border-radius:15px;
+display:block;
+}
+button{
+border:0;
+border-radius:14px;
+padding:14px 25px;
+margin:8px;
+font-size:19px;
+font-weight:bold;
+cursor:pointer;
+}
+.start{background:#facc15}
+.control{background:#38bdf8}
+.controls{
+display:flex;
+justify-content:space-around;
+}
+#message{
+font-size:20px;
+color:#facc15;
+margin:15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+<h1>🏎️ مسابقه ماشین</h1>
+
+<div class="info">
+<span>امتیاز: <b id="score">0</b></span>
+<span>سرعت: <b id="speed">1</b></span>
+</div>
+
+<canvas id="canvas" width="360" height="600"></canvas>
+
+<div id="message">برای شروع مسابقه آماده‌ای؟</div>
+
+<button class="start" id="start">شروع بازی</button>
+
+<div class="controls">
+<button class="control" id="right">➡️ راست</button>
+<button class="control" id="left">⬅️ چپ</button>
+</div>
+
+</div>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+
+const scoreEl=document.getElementById("score");
+const speedEl=document.getElementById("speed");
+const message=document.getElementById("message");
+
+const lanes=[65,180,295];
+
+let player={lane:1,y:480};
+let enemies=[];
+let score=0;
+let speed=3;
+let running=false;
+let animation;
+let roadLine=0;
+let spawnTimer=0;
+
+function car(x,y,color){
+ctx.fillStyle=color;
+ctx.fillRect(x-19,y-38,38,70);
+
+ctx.fillStyle="#111";
+ctx.fillRect(x-15,y-29,30,18);
+
+ctx.fillStyle="#ddd";
+ctx.fillRect(x-14,y+10,28,12);
+
+ctx.fillStyle="#222";
+ctx.fillRect(x-24,y-25,6,16);
+ctx.fillRect(x+18,y-25,6,16);
+ctx.fillRect(x-24,y+18,6,16);
+ctx.fillRect(x+18,y+18,6,16);
+}
+
+function road(){
+ctx.fillStyle="#333";
+ctx.fillRect(0,0,360,600);
+
+ctx.fillStyle="#167a37";
+ctx.fillRect(0,0,15,600);
+ctx.fillRect(345,0,15,600);
+
+ctx.strokeStyle="white";
+ctx.lineWidth=4;
+ctx.setLineDash([35,30]);
+
+ctx.lineDashOffset=-roadLine;
+
+ctx.beginPath();
+ctx.moveTo(122,0);
+ctx.lineTo(122,600);
+ctx.moveTo(238,0);
+ctx.lineTo(238,600);
+ctx.stroke();
+
+ctx.setLineDash([]);
+}
+
+function spawnEnemy(){
+let lane=Math.floor(Math.random()*3);
+
+enemies.push({
+lane,
+y:-70,
+color:["#ef4444","#a855f7","#f97316"][Math.floor(Math.random()*3)]
+});
+}
+
+function collision(a,b){
+return a.lane===b.lane &&
+Math.abs(a.y-b.y)<65;
+}
+
+function update(){
+if(!running)return;
+
+score++;
+speed=3+Math.floor(score/500)*0.5;
+
+roadLine+=speed;
+
+spawnTimer++;
+
+if(spawnTimer>65){
+spawnEnemy();
+spawnTimer=0;
+}
+
+enemies.forEach(e=>e.y+=speed);
+
+enemies=enemies.filter(e=>e.y<680);
+
+for(let e of enemies){
+if(collision(player,e)){
+endGame();
+return;
+}
+}
+
+scoreEl.textContent=Math.floor(score/10);
+speedEl.textContent=speed.toFixed(1);
+}
+
+function draw(){
+road();
+
+enemies.forEach(e=>{
+car(lanes[e.lane],e.y,e.color);
+});
+
+car(lanes[player.lane],player.y,"#facc15");
+}
+
+function loop(){
+if(!running)return;
+
+update();
+draw();
+
+animation=requestAnimationFrame(loop);
+}
+
+function startGame(){
+cancelAnimationFrame(animation);
+
+score=0;
+speed=3;
+enemies=[];
+spawnTimer=0;
+roadLine=0;
+player.lane=1;
+
+running=true;
+
+message.textContent="مواظب ماشین‌های رقیب باش!";
+document.getElementById("start").textContent="شروع مجدد";
+
+loop();
+}
+
+function endGame(){
+running=false;
+cancelAnimationFrame(animation);
+
+message.textContent="💥 تصادف کردی! امتیاز: "+Math.floor(score/10);
+
+draw();
+}
+
+function moveLeft(){
+if(running && player.lane>0){
+player.lane--;
+}
+}
+
+function moveRight(){
+if(running && player.lane<2){
+player.lane++;
+}
+}
+
+document.getElementById("start").addEventListener("click",startGame);
+document.getElementById("left").addEventListener("click",moveLeft);
+document.getElementById("right").addEventListener("click",moveRight);
+
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft")moveLeft();
+if(e.key==="ArrowRight")moveRight();
+});
+
+let left=document.getElementById("left");
+let right=document.getElementById("right");
+
+left.addEventListener("touchstart",e=>{e.preventDefault();moveLeft()},{passive:false});
+right.addEventListener("touchstart",e=>{e.preventDefault();moveRight()},{passive:false});
+
+draw();
+
+</script>
+
+</body>
+</html>
